@@ -1,60 +1,114 @@
-# Supabase Setup Guide
+# Setup: Multi-User Login & Admin Dashboard (Supabase)
 
-## 1. Create the Supabase project
-1. Go to https://supabase.com → **Start your project** → sign in with GitHub.
-2. **New project** → name it `ucda-bill-of-sale`, set a strong database password (save it), choose a region close to Ontario (e.g. *Canada (Central)* or *East US*).
-3. Wait ~2 minutes for it to finish setting up.
+This version adds logins with two roles:
 
-## 2. Create the tables, storage and starting sellers
-1. In the left menu open **SQL Editor** → **New query**.
-2. Open `supabase/setup.sql` from this project, copy ALL of it, paste it in, click **Run**.
-3. You should see "Success. No rows returned".
-4. Check **Table Editor** → you should see `sellers` (with 2 rows) and `bills`.
+| | Super Admin (khushi@gmail.com) | Regular user (everyone else) |
+|---|---|---|
+| Generate, download, print Bills of Sale | ✅ | ✅ |
+| Choose from the 3 preconfigured sellers | ✅ (can also edit sellers) | ✅ (choose only) |
+| Dashboard, Bill of Sale history, reports | ✅ all users' bills | ❌ none, not even their own |
+| Create / activate / deactivate users | ✅ | ❌ |
 
-## 3. Lock down sign-ups and create user accounts
-The app has no sign-up page on purpose — only people you add can log in.
-1. **Authentication → Sign In / Providers** → under *User Signups* turn **OFF** "Allow new users to sign up" → Save.
-2. **Authentication → Users → Add user → Create new user** → enter email + password, tick **Auto Confirm User** → Create.
-3. Repeat for each person who needs access.
+The rules are enforced **inside the database** (Supabase Row Level Security), not only by
+hiding buttons, so they hold even if someone edits requests in the browser's developer tools.
 
-## 4. Copy your API keys
-**Project Settings → API Keys** (and **Data API** for the URL). You need:
-- **Project URL** – looks like `https://abcdxyz.supabase.co`
-- **Publishable key** (or the legacy **anon public** key)
+You'll need about 15 minutes. Do the steps in order.
 
-Never use the `service_role` / secret key in this app.
+---
 
-## 5. Connect the app locally
-1. In the project folder, copy `.env.example` → rename the copy to `.env.local`.
-2. Fill in:
-   ```
-   VITE_SUPABASE_URL=https://abcdxyz.supabase.co
-   VITE_SUPABASE_ANON_KEY=your-publishable-key
-   ```
-3. Run `npm install` then `npm run dev` → open http://localhost:5173 → sign in.
+## 1. Make sure the admin login exists
 
-`.env.local` is in `.gitignore`, so it is never uploaded to GitHub.
+Supabase → your project → **Authentication → Users**.
 
-## 6. Connect the live site on Render
-1. Render → your static site → **Environment** → **Add Environment Variable**, add both:
-   - `VITE_SUPABASE_URL`
-   - `VITE_SUPABASE_ANON_KEY`
-2. Save → **Manual Deploy → Clear build cache & deploy** (the keys are built into the site, so a redeploy is required).
+- If **khushi@gmail.com** is already listed, go to step 2.
+- If not: **Add user → Create new user** → email `khushi@gmail.com`, choose a strong password,
+  tick **Auto Confirm User** → **Create user**.
 
-## 7. Push the code
+> To use a different admin email, change it on the one line marked
+> `ADMIN EMAIL` near the top of `supabase/setup.sql` before step 3.
+
+## 2. Turn off public sign-up
+
+**Authentication → Sign In / Providers** → turn **OFF** "Allow new users to sign up" → **Save**.
+
+(Even if this were left on, a self-registered account starts *inactive* and gets no access.)
+
+## 3. Run the database setup
+
+1. **SQL Editor → New query**.
+2. Open `supabase/setup.sql` from this project, copy **all** of it, paste, click **Run**.
+3. If Supabase warns about "destructive operations", click **Run this query**. The warning is
+   about lines that replace old *security rules*; no data is deleted.
+4. The result at the bottom lists every login. `khushi@gmail.com` must show **super_admin**.
+
+This is safe to run more than once. It **keeps** everything already in your project:
+- Bills saved by the earlier Supabase version stay, get Bill of Sale numbers (in date order),
+  and appear in the admin Dashboard.
+- Logins you created earlier in the dashboard (e.g. maan@gmail.com) become active regular users.
+- The old "anyone logged in can read everything" rules are replaced by the strict ones.
+
+## 4. Deploy the user-management function
+
+Creating logins needs Supabase's secret key, which must never be in the website, so this
+small function runs on Supabase's servers and only obeys the admin.
+
+1. **Edge Functions → Deploy a new function → Via Editor**.
+2. Name it exactly: `admin-users`
+3. Delete the sample code, paste the whole of `supabase/functions/admin-users/index.ts`.
+4. Click **Deploy function**.
+5. Open the function → **Details** (or Settings) → turn **OFF "Verify JWT"** (also called
+   "Enforce JWT verification") → **Save**. The function checks the login itself.
+
+No secrets need to be added. Supabase provides them to the function automatically.
+
+## 5. Connect the website
+
+**On your computer:** copy `.env.example` → rename the copy to `.env.local` → fill in:
+```
+VITE_SUPABASE_URL=https://YOUR-PROJECT-ID.supabase.co
+VITE_SUPABASE_ANON_KEY=your-publishable-key
+```
+(Project Settings → API Keys → **Publishable key**. Never use the secret / service_role key.)
+
+Then run `npm install` and `npm run dev`.
+
+**On Render (live site):** your site → **Environment** → add the same two variables
+(exact names, no quotes) → **Save** → **Manual Deploy → Clear build cache & deploy**.
+
+## 6. Push to GitHub
+
 ```bash
 git add .
-git commit -m "Connect Supabase database"
+git commit -m "Add multi-user login and admin dashboard"
 git push
 ```
 
-## What's stored where
-| Data | Location |
-|---|---|
-| Sellers | `sellers` table |
-| Uploaded signatures | `signatures` storage bucket (private) |
-| Every saved bill (all form fields + seller details) | `bills` table |
-| Bill PDFs | `bills` storage bucket (private) |
+---
 
-The two starting sellers use the signature files in `public/signatures/`.
-Only logged-in users can read or write anything (Row Level Security).
+## 7. Test checklist
+
+1. Sign in as **khushi@gmail.com** → you see **Bill Form, Dashboard, Users** in the header.
+2. **Users → + Create user** → create *User A* and *User B* (status Active).
+3. In a private/incognito window, sign in as User A → only the Bill Form shows.
+   Generate a bill → "Bill of Sale generated and recorded" → Print / Download work.
+4. Sign out, sign in as User B → generate a bill.
+5. As User A or B: there is no Dashboard or History anywhere, and no seller Add/Edit buttons.
+6. Back as admin → **Dashboard** → both bills are listed with *Generated by* = their emails.
+7. Try **Choose month → December 2026**, **Custom range**, and the **User** filter.
+8. **Users → Deactivate** User A → User A can no longer sign in. **Activate** → they can again.
+
+## How bills are recorded
+
+- A bill is recorded **when it is generated** (before the preview appears), so every Bill of
+  Sale that was shown, printed or downloaded is in the admin's records.
+- The **server** stamps the user's ID, email, date and Bill # on it. The website cannot set them.
+- If a user clicks **Edit Form** and regenerates the **same vehicle (same VIN)**, the new version
+  keeps the same Bill # and replaces the earlier one, so it's counted once. A different VIN is
+  always a new bill.
+- PDFs are stored privately in Supabase Storage (`bills/<user-id>/…`). Only the admin can open them.
+
+## Sellers
+
+The three sellers are built into the code (`src/config/sellerDefaults.js`), exactly as before.
+Regular users can only choose between them. The admin still has **Edit / + Add Seller**, and
+those edits are saved in the admin's own browser, as they were before this update.

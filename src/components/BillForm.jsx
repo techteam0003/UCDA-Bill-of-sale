@@ -86,15 +86,15 @@ export default function BillForm({
   onSelectSeller,
   onSaveSeller,
   onDeleteSeller,
-  onSaveBill,
-  initialData,
-  previousPurchasers = [],
+  readOnlySellers = false,
+  onBillGenerated,
 }) {
-  // initialData = a past bill's form (History → Copy); always use today's date
-  const [form, setForm] = useState(() =>
-    initialData ? { ...INITIAL_STATE, ...initialData, date: today } : INITIAL_STATE
-  );
-  const [saveState, setSaveState] = useState({ state: "idle" }); // idle | saving | saved | error
+  const [form, setForm] = useState(INITIAL_STATE);
+  const [saveError, setSaveError] = useState("");
+  // The last bill saved in this session: if the user edits and regenerates the
+  // same vehicle, the new version replaces it instead of counting twice.
+  const lastSaved = useRef(null);
+  const iframeRef = useRef(null);
   const [vinStatus, setVinStatus] = useState({ state: "idle" }); // idle | loading | done | error
   const lastDecodedVin = useRef("");
   const decodeAbort = useRef(null);
@@ -183,17 +183,35 @@ export default function BillForm({
 
   useEffect(() => () => decodeAbort.current?.abort(), []);
 
-  // Generate PDF
+  // Generate PDF — and record it (who generated it is stamped by the server)
   const handleGenerate = async () => {
     setLoading(true);
+    setSaveError("");
     try {
       const bytes = await generateBillOfSale(form, seller);
       const blob = new Blob([bytes], { type: "application/pdf" });
+
+      if (onBillGenerated) {
+        const sameVehicle =
+          lastSaved.current && form.vinNumber && lastSaved.current.vin === form.vinNumber;
+        try {
+          const id = await onBillGenerated(form, blob, sameVehicle ? lastSaved.current.id : null);
+          lastSaved.current = { id, vin: form.vinNumber };
+        } catch (err) {
+          console.error("Saving bill failed:", err);
+          setSaveError(
+            err.message +
+              ". The Bill of Sale was not recorded, so it can't be shown yet. Check your connection and try again."
+          );
+          setLoading(false);
+          return;
+        }
+      }
+
       const url = URL.createObjectURL(blob);
       if (pdfUrl) URL.revokeObjectURL(pdfUrl);
       setPdfUrl(url);
       setPdfBlob(blob);
-      setSaveState({ state: "idle" });
     } catch (err) {
       console.error("PDF generation error:", err);
       alert("Error generating PDF: " + err.message);
@@ -201,26 +219,26 @@ export default function BillForm({
     setLoading(false);
   };
 
-  // Save to history (once per generated PDF), then download
-  const handleDownload = async () => {
+  // Download PDF
+  const handleDownload = () => {
     if (!pdfBlob) return;
-    if (saveState.state !== "saved" && onSaveBill) {
-      setSaveState({ state: "saving" });
-      try {
-        await onSaveBill(form, pdfBlob);
-        setSaveState({ state: "saved" });
-      } catch (err) {
-        console.error(err);
-        setSaveState({ state: "error", message: err.message });
-        // still download so the user isn't blocked
-      }
-    }
     const link = document.createElement("a");
     link.href = URL.createObjectURL(pdfBlob);
     const name = form.purchaserName || "Bill";
     const stock = form.stockNumber || "STOCK";
     link.download = `BOS_${stock}_${name.replace(/\s+/g, "_")}.pdf`;
     link.click();
+  };
+
+  // Print PDF (uses the browser's PDF viewer; falls back to a new tab)
+  const handlePrint = () => {
+    try {
+      const w = iframeRef.current?.contentWindow;
+      w.focus();
+      w.print();
+    } catch {
+      window.open(pdfUrl, "_blank", "noopener");
+    }
   };
 
   // Back to form from preview
@@ -241,29 +259,19 @@ export default function BillForm({
             <button className="btn btn-secondary" onClick={handleBack}>
               ← Edit Form
             </button>
-            <button
-              className="btn btn-primary"
-              onClick={handleDownload}
-              disabled={saveState.state === "saving"}
-            >
-              {saveState.state === "saving"
-                ? "Saving…"
-                : saveState.state === "saved"
-                ? "⬇ Download Again"
-                : "⬇ Save & Download PDF"}
+            <button className="btn btn-secondary" onClick={handlePrint}>
+              🖨 Print
+            </button>
+            <button className="btn btn-primary" onClick={handleDownload}>
+              ⬇ Download PDF
             </button>
           </div>
         </div>
-        {saveState.state === "saved" && (
-          <div className="save-banner ok">✓ Saved to History</div>
-        )}
-        {saveState.state === "error" && (
-          <div className="save-banner err">
-            PDF downloaded, but saving to History failed: {saveState.message}. Click the button
-            again to retry.
-          </div>
+        {onBillGenerated && (
+          <div className="save-banner ok">✓ Bill of Sale generated and recorded</div>
         )}
         <iframe
+          ref={iframeRef}
           src={pdfUrl}
           className="pdf-iframe"
           title="Bill of Sale Preview"
@@ -289,6 +297,7 @@ export default function BillForm({
         onSelect={onSelectSeller}
         onSave={onSaveSeller}
         onDelete={onDeleteSeller}
+        readOnly={readOnlySellers}
       />
 
       {/* Section tabs */}
@@ -321,26 +330,6 @@ export default function BillForm({
       {activeSection === 0 && (
         <div className="section">
           <h3 className="section-title">Purchaser Information</h3>
-          {previousPurchasers.length > 0 && (
-            <div className="field-row" style={{ marginBottom: 14 }}>
-              <label className="field-label">Previous Purchaser (auto-fill)</label>
-              <select
-                className="field-input"
-                value=""
-                onChange={(e) => {
-                  const p = previousPurchasers[Number(e.target.value)];
-                  if (p) setForm((prev) => ({ ...prev, ...p }));
-                }}
-              >
-                <option value="">— Select to fill purchaser details —</option>
-                {previousPurchasers.map((p, i) => (
-                  <option key={p.purchaserName + i} value={i}>
-                    {p.purchaserName}
-                  </option>
-                ))}
-              </select>
-            </div>
-          )}
           <div className="field-grid">
             <div className="field-row full">
               <label className="field-label">
@@ -1108,6 +1097,7 @@ export default function BillForm({
               {loading ? "Generating..." : "Generate Bill of Sale"}
             </button>
           </div>
+          {saveError && <div className="form-error">{saveError}</div>}
         </div>
       )}
     </div>

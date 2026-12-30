@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { EMPTY_SELLER } from "../config/sellerDefaults";
+import { EMPTY_SELLER, BUILTIN_SELLERS, isBuiltinSeller } from "../config/sellerDefaults";
+import { newSellerId } from "../services/sellerStore";
 
 const FIELDS = [
   ["name", "Company Name", true, "full"],
@@ -38,25 +39,16 @@ function SellerModal({ initial, isNew, onSave, onClose }) {
     reader.readAsDataURL(file);
   };
 
-  const [saving, setSaving] = useState(false);
-
-  const handleSave = async () => {
+  const handleSave = () => {
     const missing = FIELDS.filter(([k, , req]) => req && !String(draft[k] || "").trim());
     if (missing.length) {
       setError("Please fill in: " + missing.map(([, l]) => l).join(", "));
       return;
     }
-    setSaving(true);
-    setError("");
-    try {
-      await onSave(draft); // saved to the database
-    } catch (e) {
-      setError(e.message);
-      setSaving(false);
-    }
+    onSave({ ...draft, id: draft.id || newSellerId() });
   };
 
-  const originalSignature = initial.signature || "";
+  const originalSignature = BUILTIN_SELLERS.find((b) => b.id === draft.id)?.signature || "";
 
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
@@ -133,8 +125,8 @@ function SellerModal({ initial, isNew, onSave, onClose }) {
           <button className="btn btn-secondary" onClick={onClose}>
             Cancel
           </button>
-          <button className="btn btn-primary" onClick={handleSave} disabled={saving}>
-            {saving ? "Saving…" : isNew ? "Add Seller" : "Save Changes"}
+          <button className="btn btn-primary" onClick={handleSave}>
+            {isNew ? "Add Seller" : "Save Changes"}
           </button>
         </div>
       </div>
@@ -142,10 +134,17 @@ function SellerModal({ initial, isNew, onSave, onClose }) {
   );
 }
 
-export default function SellerPanel({ sellers, selectedId, onSelect, onSave, onDelete }) {
+export default function SellerPanel({
+  sellers,
+  selectedId,
+  onSelect,
+  onSave,
+  onDelete,
+  readOnly = false, // regular users: choose a seller only, no add/edit/delete
+}) {
   const [modal, setModal] = useState(null); // { seller, isNew }
   const seller = sellers.find((s) => s.id === selectedId) || sellers[0];
-  const canDelete = sellers.length > 1;
+  const isDefault = isBuiltinSeller(seller.id);
 
   const handleDelete = () => {
     if (window.confirm(`Delete seller "${seller.name}"?`)) onDelete(seller.id);
@@ -169,19 +168,23 @@ export default function SellerPanel({ sellers, selectedId, onSelect, onSave, onD
               </option>
             ))}
           </select>
-          <button
-            className="seller-btn"
-            onClick={() => setModal({ seller: { ...seller }, isNew: false })}
-          >
-            ✎ Edit
-          </button>
-          <button
-            className="seller-btn seller-btn-add"
-            onClick={() => setModal({ seller: { ...EMPTY_SELLER }, isNew: true })}
-          >
-            + Add Seller
-          </button>
-          {canDelete && (
+          {!readOnly && (
+            <>
+              <button
+                className="seller-btn"
+                onClick={() => setModal({ seller: { ...seller }, isNew: false })}
+              >
+                ✎ Edit
+              </button>
+              <button
+                className="seller-btn seller-btn-add"
+                onClick={() => setModal({ seller: { ...EMPTY_SELLER }, isNew: true })}
+              >
+                + Add Seller
+              </button>
+            </>
+          )}
+          {!readOnly && !isDefault && (
             <button className="seller-btn seller-btn-danger" onClick={handleDelete}>
               Delete
             </button>
@@ -225,13 +228,13 @@ export default function SellerPanel({ sellers, selectedId, onSelect, onSave, onD
         </div>
       </div>
 
-      {modal && (
+      {modal && !readOnly && (
         <SellerModal
           initial={modal.seller}
           isNew={modal.isNew}
           onClose={() => setModal(null)}
-          onSave={async (s) => {
-            await onSave(s); // throws on error → modal shows it
+          onSave={(s) => {
+            onSave(s);
             setModal(null);
           }}
         />

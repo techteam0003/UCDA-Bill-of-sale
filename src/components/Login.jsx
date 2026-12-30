@@ -20,8 +20,6 @@ const css = `
   overflow: hidden;
   box-shadow: 0 1px 2px rgba(15,23,42,0.06), 0 12px 32px rgba(15,23,42,0.10);
 }
-
-/* ---- left: brand panel ---- */
 .lg-brand {
   background: var(--seller-bg);
   color: #e2e8f0;
@@ -41,16 +39,8 @@ const css = `
   border-radius: 4px;
 }
 .lg-mark-text { font-weight: 600; font-size: 15px; }
-.lg-brand h1 {
-  font-size: 24px;
-  line-height: 1.25;
-  font-weight: 700;
-  color: #fff;
-  margin-top: 8px;
-}
+.lg-brand h1 { font-size: 24px; line-height: 1.25; font-weight: 700; color: #fff; margin-top: 8px; }
 .lg-brand p { font-size: 14px; line-height: 1.55; color: #94a3b8; max-width: 300px; }
-
-/* paper bill illustration */
 .lg-paper {
   margin-top: auto;
   background: #fff;
@@ -60,12 +50,7 @@ const css = `
   box-shadow: 0 10px 24px rgba(0,0,0,0.35);
   max-width: 280px;
 }
-.lg-paper-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 10px;
-}
+.lg-paper-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
 .lg-paper-title { font-size: 9px; font-weight: 800; color: #1a1d23; letter-spacing: 0.3px; }
 .lg-paper-date { width: 46px; height: 2px; background: #cbd5e1; }
 .lg-paper-row { display: flex; gap: 8px; margin-bottom: 7px; }
@@ -83,8 +68,6 @@ const css = `
 .lg-paper-sig { position: relative; height: 28px; width: 62%; }
 .lg-paper-sig svg { position: absolute; left: 8px; bottom: 1px; width: 92px; height: 26px; }
 .lg-paper-sig-line { position: absolute; left: 0; right: 0; bottom: 3px; height: 1.5px; background: #1a1d23; }
-
-/* ---- right: form ---- */
 .lg-form { padding: 40px 36px; display: flex; flex-direction: column; justify-content: center; }
 .lg-form h2 { font-size: 22px; font-weight: 700; color: var(--text); }
 .lg-sub { font-size: 14px; color: var(--text-muted); margin: 4px 0 24px; }
@@ -105,56 +88,29 @@ const css = `
 .lg-pass { position: relative; }
 .lg-pass .lg-input { padding-right: 64px; }
 .lg-toggle {
-  position: absolute;
-  right: 6px;
-  top: 50%;
-  transform: translateY(-50%);
-  border: none;
-  background: transparent;
-  color: var(--primary);
-  font-size: 13px;
-  font-weight: 600;
-  font-family: var(--font);
-  padding: 6px 8px;
-  border-radius: 6px;
-  cursor: pointer;
+  position: absolute; right: 6px; top: 50%; transform: translateY(-50%);
+  border: none; background: transparent; color: var(--primary);
+  font-size: 13px; font-weight: 600; font-family: var(--font);
+  padding: 6px 8px; border-radius: 6px; cursor: pointer;
 }
 .lg-toggle:hover { background: var(--primary-light); }
 .lg-toggle:focus-visible, .lg-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .lg-error {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  color: var(--danger);
-  border-radius: 8px;
-  padding: 10px 12px;
-  font-size: 13px;
-  margin-bottom: 14px;
+  background: #fef2f2; border: 1px solid #fecaca; color: var(--danger);
+  border-radius: 8px; padding: 10px 12px; font-size: 13px; margin-bottom: 14px;
 }
 .lg-btn {
-  width: 100%;
-  padding: 12px;
-  border: none;
-  border-radius: 8px;
-  background: var(--primary);
-  color: #fff;
-  font-size: 15px;
-  font-weight: 600;
-  font-family: var(--font);
-  cursor: pointer;
-  transition: background 0.15s;
-  margin-top: 4px;
+  width: 100%; padding: 12px; border: none; border-radius: 8px;
+  background: var(--primary); color: #fff; font-size: 15px; font-weight: 600;
+  font-family: var(--font); cursor: pointer; transition: background 0.15s; margin-top: 4px;
 }
 .lg-btn:hover:not(:disabled) { background: var(--primary-hover); }
 .lg-btn:disabled { opacity: 0.55; cursor: not-allowed; }
 .lg-note { font-size: 12px; color: var(--text-muted); margin-top: 18px; line-height: 1.5; }
 .lg-form code {
-  background: var(--surface-alt);
-  border: 1px solid var(--border-light);
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 12px;
+  background: var(--surface-alt); border: 1px solid var(--border-light);
+  padding: 1px 5px; border-radius: 4px; font-size: 12px;
 }
-
 @media (max-width: 720px) {
   .lg-wrap { min-height: auto; align-items: flex-start; padding: 8px 0; }
   .lg-card { grid-template-columns: 1fr; }
@@ -176,7 +132,7 @@ function BrandPanel() {
         <span className="lg-mark-text">Wholesale Bill of Sale</span>
       </div>
       <h1>Dealer-to-dealer sales, filled and signed in minutes.</h1>
-      <p>Pick the seller, decode the VIN, and download a ready-to-sign bill. Every bill is saved to your history.</p>
+      <p>Pick the seller, decode the VIN, and download a ready-to-sign bill.</p>
 
       <div className="lg-paper" aria-hidden="true">
         <div className="lg-paper-top">
@@ -210,7 +166,7 @@ function BrandPanel() {
   );
 }
 
-export default function Login() {
+export default function Login({ notice = "" }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPass, setShowPass] = useState(false);
@@ -227,11 +183,13 @@ export default function Login() {
       password,
     });
     if (err) {
-      setError(
-        err.message === "Invalid login credentials"
-          ? "Email or password is incorrect. Check both and try again."
-          : err.message
-      );
+      if (err.message === "Invalid login credentials") {
+        setError("Email or password is incorrect. Check both and try again.");
+      } else if (/banned/i.test(err.message)) {
+        setError("This account has been deactivated. Contact your admin.");
+      } else {
+        setError(err.message);
+      }
     }
     setBusy(false);
   };
@@ -255,6 +213,12 @@ export default function Login() {
           <form className="lg-form" onSubmit={handleLogin} noValidate>
             <h2>Sign in</h2>
             <p className="lg-sub">Use the email and password your admin set up for you.</p>
+
+            {notice && (
+              <div className="lg-error" role="alert">
+                {notice}
+              </div>
+            )}
 
             <div className="lg-field">
               <label htmlFor="lg-email">Email</label>
@@ -302,9 +266,7 @@ export default function Login() {
               {busy ? "Signing in…" : "Sign in"}
             </button>
 
-            <p className="lg-note">
-              Don’t have an account? Ask your admin to add you in Supabase under Authentication → Users.
-            </p>
+            <p className="lg-note">Accounts are created by your admin. There is no public sign-up.</p>
           </form>
         )}
       </div>
